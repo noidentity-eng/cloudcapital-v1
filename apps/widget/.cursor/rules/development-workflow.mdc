@@ -1,0 +1,42 @@
+---
+description: Development workflow and best practices
+---
+
+# Development Workflow
+
+## Getting Started
+1. Always run from `apps/widget` directory
+2. Use `npm run tauri:dev` for development
+3. Use `npx @tauri-apps/cli@1.4.0` for CLI commands
+4. Never use global Tauri CLI
+
+## File Organization
+- Frontend code in `src/` directory
+- Rust backend in `src-tauri/src/` directory
+- Configuration files at project root
+- Icons in `icons/` directory (currently empty)
+
+## Testing Changes
+1. Make changes to Rust code
+2. Tauri will auto-reload on file changes
+3. Make changes to React code
+4. Vite will hot-reload automatically
+5. Check console for errors
+
+## Debugging
+- Rust errors appear in terminal running `tauri dev`
+- Frontend errors appear in browser dev tools
+- Use `console.log` for frontend debugging
+- Use `println!` for Rust debugging
+
+## Environment Variables
+- Store in `.env.test` file
+- Use `VITE_` prefix for frontend variables
+- Access in Rust with `std::env::var()`
+- Never commit sensitive values
+
+## Git Workflow
+- Keep configuration files clean and minimal
+- Document any build fixes in commit messages
+- Test builds before committing
+- Use descriptive commit messages

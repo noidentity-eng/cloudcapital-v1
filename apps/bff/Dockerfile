@@ -1,0 +1,9 @@
+FROM public.ecr.aws/docker/library/python:3.11-alpine
+
+WORKDIR /app
+COPY apps/bff/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY apps/bff/app ./app
+EXPOSE 8080
+CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8080","--proxy-headers"]

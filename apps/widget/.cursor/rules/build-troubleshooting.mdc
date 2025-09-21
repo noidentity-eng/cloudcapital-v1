@@ -1,0 +1,47 @@
+---
+description: Common build issues and solutions
+---
+
+# Build Troubleshooting Guide
+
+## Icon Errors
+**Error**: `failed to read icon /path/to/icons/icon.png: No such file or directory`
+**Solution**: Add `"bundle": { "icon": [] }` to tauri.conf.json
+
+## Custom Protocol Errors
+**Error**: `the package does not contain this feature: custom-protocol`
+**Solution**: 
+- Remove `custom-protocol` from Cargo.toml features
+- Set `default = []` in [features] section
+- Clean build cache: `cargo clean && rm -rf target`
+
+## Port Already in Use
+**Error**: `Port 5173 is already in use`
+**Solution**: 
+- Kill process: `lsof -ti:5173 | xargs kill -9`
+- Or change port in vite.config.ts
+
+## Tauri CLI Version Mismatch
+**Error**: Schema validation errors
+**Solution**:
+- Use exact version: `npx @tauri-apps/cli@1.4.0 dev`
+- Ensure package.json has `"@tauri-apps/cli": "1.4.0"`
+
+## System Tray Compilation Errors
+**Error**: `unresolved imports tauri::SystemTray`
+**Solution**:
+- Remove system-tray features from Cargo.toml
+- Remove system tray code from main.rs
+- Use minimal Tauri setup
+
+## Deep Clean Process
+When builds fail persistently:
+```bash
+rm -rf node_modules dist
+npm cache verify
+cd src-tauri
+cargo clean
+rm -rf target gen .tauri
+cd ..
+npm install
+```

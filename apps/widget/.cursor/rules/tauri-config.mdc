@@ -1,0 +1,57 @@
+---
+globs: src-tauri/tauri.conf.json,src-tauri/Cargo.toml
+description: Tauri v1.4.0 configuration rules
+---
+
+# Tauri v1.4.0 Configuration Rules
+
+## tauri.conf.json Requirements
+- Must use Tauri v1 format (NOT v2)
+- Window configuration: 480×200, non-resizable, with decorations
+- **CRITICAL**: Bundle section MUST include: `"bundle": { "icon": [] }` (empty array)
+- No custom protocol configurations
+- HTTP allowlist: `"all": true`
+- Security CSP: `null`
+
+## Complete tauri.conf.json Structure
+```json
+{
+  "build": {
+    "beforeDevCommand": "vite",
+    "devPath": "http://localhost:5173",
+    "distDir": "../dist"
+  },
+  "tauri": {
+    "windows": [
+      {
+        "title": "CloudCapital Widget",
+        "width": 480,
+        "height": 200,
+        "resizable": false,
+        "decorations": true
+      }
+    ],
+    "allowlist": {
+      "http": { "all": true }
+    },
+    "bundle": {
+      "identifier": "com.cloudcapital.widget",
+      "icon": []
+    },
+    "security": { "csp": null }
+  }
+}
+```
+
+## Cargo.toml Requirements
+- Tauri version: `"1.4.0"` (exact version)
+- Features: `["http-all"]` only
+- NO custom-protocol feature
+- NO system-tray feature (causes build issues)
+- Default features: `[]` (empty array)
+
+## Common Build Errors to Avoid
+- `custom-protocol` feature causes compilation failures
+- Missing `bundle.icon: []` causes "failed to read icon" errors
+- Using Tauri v2 config format with v1 CLI causes schema errors
+- System tray features require additional allowlist configuration

@@ -1,0 +1,19 @@
+include:
+  - "src/**"
+  - "src-tauri/**"
+  - "package.json"
+  - "tsconfig.json"
+  - "vite.config.ts"
+  - "docs/**"
+exclude:
+  - "node_modules/**"
+  - "dist/**"
+  - "build/**"
+  - "target/**"
+  - ".git/**"
+  - "coverage/**"
+  - ".DS_Store"
+notes: |
+  This is a Tauri v1 desktop widget using React + TS + Vite.
+  Keep tokens on the Rust side; UI never stores raw tokens.
+  Login via Cognito Hosted UI with PKCE and loopback redirect.

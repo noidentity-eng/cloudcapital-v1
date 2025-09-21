@@ -1,0 +1,177 @@
+### FILE TREE (pruned)
+```
+```
+
+### package.json
+```
+{
+  "name": "cloudcapital-widget-test",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build --config src-tauri/tauri.conf.json"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "1.5.4",
+    "date-fns": "^3.6.0",
+    "ky": "^1.2.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "zustand": "^4.5.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "1.4.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.0"
+  }
+}
+```
+
+### vite.config.ts
+```
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// https://vitejs.dev/config/
+export default defineConfig(async () => ({
+  plugins: [react()],
+
+  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
+  //
+  // 1. prevent vite from obscuring rust errors
+  clearScreen: false,
+  // 2. tauri expects a fixed port, fail if that port is not available
+  server: {
+    port: 5173,
+    strictPort: true,
+    watch: {
+      // 3. tell vite to ignore watching `src-tauri`
+      ignored: ["**/src-tauri/**"],
+    },
+  },
+}));
+```
+
+### tsconfig.json
+```
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
+```
+
+### tsconfig.node.json
+```
+{
+  "compilerOptions": {
+    "composite": true,
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true
+  },
+  "include": ["vite.config.ts"]
+}
+```
+
+### tauri.conf.json
+```
+{
+  "build": {
+    "beforeDevCommand": "vite",
+    "devPath": "http://localhost:5173",
+    "distDir": "../dist" 
+  },
+  "tauri": {
+    "windows": [
+      {
+        "title": "CloudCapital Widget",
+        "width": 480,
+        "height": 200,
+        "resizable": false,
+        "fullscreen": false,
+        "decorations": true
+      }
+    ],
+    "allowlist": {
+      "http": {
+        "all": true
+      },
+      "shell": { "all": false }
+    },
+    "security": {
+      "csp": null
+    }
+  }
+}
+```
+
+### main.tsx
+```
+import React from "react"
+import ReactDOM from "react-dom/client"
+import App from "./App"
+import "./index.css"
+
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+)
+
+
+
+
+
+
+
+
+```
+
+### App.tsx
+```
+export default function App() {
+  return (
+    <div style={{ width: 480, height: 200, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ textAlign: "center" }}>
+        <h3 style={{ margin: 0 }}>CloudCapital (Preview)</h3>
+        <p style={{ marginTop: 8 }}>Widget window 480×200 · Tauri v1.4 dev</p>
+      </div>
+    </div>
+  );
+}
+```
+
+### main.rs
+```
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+fn main() {
+  tauri::Builder::default()
+    .setup(|_app| Ok(()))
+    .run(tauri::generate_context!())
+    .expect("error while running tauri application");
+}
+```

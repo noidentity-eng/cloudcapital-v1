@@ -1,0 +1,37 @@
+---
+globs: src-tauri/src/*.rs
+description: Rust code standards for Tauri v1.4.0
+---
+
+# Rust Code Standards
+
+## Main Application (main.rs)
+- Use minimal setup: `tauri::Builder::default()`
+- No system tray imports (causes compilation errors)
+- No custom protocol registrations
+- Simple setup function: `|_app| Ok(())`
+
+## Authentication (auth.rs)
+- Use `#[tauri::command]` for all exposed functions
+- Return `Result<T, String>` for error handling
+- Use `AppHandle` parameter for state access
+- Implement PKCE flow for Cognito OAuth
+- Store tokens securely using keychain module
+
+## Keychain Integration
+- Use `keyring` crate for secure storage
+- Service name: "cloudcapital-widget-test"
+- User: "refresh"
+- Handle errors gracefully with proper error messages
+
+## HTTP Callback Server
+- Use `tiny_http` for OAuth callback handling
+- Listen on `127.0.0.1:5317`
+- Extract authorization code from URL parameters
+- Delegate to auth module for token exchange
+
+## Error Handling
+- Use `anyhow::Result` for internal functions
+- Convert to `String` errors for Tauri commands
+- Provide meaningful error messages
+- Log errors appropriately

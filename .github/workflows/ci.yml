@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install BFF dependencies
+      run: |
+        cd apps/bff
+        pip install -r requirements.txt
+    
+    - name: Install AWS Provider dependencies
+      run: |
+        cd apps/aws-provider
+        pip install -r requirements.txt
+    
+    - name: Run BFF tests
+      run: |
+        cd apps/bff
+        python -m pytest tests/ -v
+    
+    - name: Run AWS Provider tests
+      run: |
+        cd apps/aws-provider
+        python -m pytest tests/ -v
+
+  build-widget:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+    
+    - name: Install widget dependencies
+      run: |
+        cd apps/widget
+        npm install
+    
+    - name: Build widget
+      run: |
+        cd apps/widget
+        npm run tauri build
+
+
+
+
+
+
+
+
+
+
+
+
+

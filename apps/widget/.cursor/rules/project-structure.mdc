@@ -1,0 +1,33 @@
+---
+alwaysApply: true
+description: CloudCapital Widget project structure and architecture
+---
+
+# CloudCapital Widget Project Structure
+
+This is a Tauri v1.4.0 desktop application with React frontend for CloudCapital cost monitoring.
+
+## Key Files
+- [package.json](mdc:package.json) - Node.js dependencies, Tauri CLI v1.4.0 pinned
+- [src-tauri/Cargo.toml](mdc:src-tauri/Cargo.toml) - Rust dependencies, Tauri v1.4.0 with http-all feature
+- [src-tauri/tauri.conf.json](mdc:src-tauri/tauri.conf.json) - Tauri configuration, 480×200 window
+- [src/App.tsx](mdc:src/App.tsx) - Main React component
+- [src-tauri/src/main.rs](mdc:src-tauri/src/main.rs) - Tauri application entry point
+
+## Architecture
+- **Frontend**: React 18 + TypeScript + Vite
+- **Backend**: Rust + Tauri v1.4.0
+- **Window**: 480×200, non-resizable, with decorations
+- **Auth**: Cognito OAuth with PKCE (stub implementation)
+- **Storage**: macOS Keychain for secure token storage
+
+## Build Commands
+- `npm run tauri:dev` - Development server
+- `npm run tauri:build` - Production build
+- Always use local Tauri CLI: `npx @tauri-apps/cli@1.4.0`
+
+## Critical Constraints
+- NO custom-protocol features (causes build failures)
+- Must use Tauri v1.4.0 (not v2)
+- Icon configuration must be empty array: `"icon": []`
+- Port 5173 for Vite dev server

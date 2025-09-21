@@ -1,0 +1,38 @@
+---
+globs: src/**/*.tsx,src/**/*.ts
+description: Frontend code standards for React + TypeScript
+---
+
+# Frontend Code Standards
+
+## React Components
+- Use functional components with TypeScript
+- Export as default: `export default function ComponentName()`
+- Use inline styles for 480×200 layout constraints
+- Center content with flexbox: `display: "flex", alignItems: "center", justifyContent: "center"`
+
+## State Management
+- Use Zustand for global state
+- Create separate stores for different domains (auth, api, notifications, settings)
+- Use `invoke` from `@tauri-apps/api` to call Rust commands
+- Handle async operations with proper error handling
+
+## API Integration
+- Use `ky` for HTTP requests to BFF
+- Always fetch access token from Tauri backend first
+- Include proper headers: `Authorization: Bearer <token>`
+- Handle token refresh automatically
+
+## Authentication Flow
+- Use PKCE for OAuth with Cognito
+- Store code verifier in component state
+- Open browser for authorization: `invoke('start_login', { authorize_url })`
+- Handle callback with `invoke('exchange_code', { code })`
+- Check token validity with `invoke('get_tokens')`
+
+## UI Components
+- Keep components simple and focused
+- Use consistent styling for 480×200 window
+- Include MetaStamp for "Last refresh" and "Data through" timestamps
+- Show UpgradePrompt for entitlement-gated features
+- Handle loading and error states gracefully

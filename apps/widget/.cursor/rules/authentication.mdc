@@ -1,0 +1,49 @@
+---
+globs: src-tauri/src/auth.rs,src/state/auth.ts
+description: Authentication implementation guidelines
+---
+
+# Authentication Implementation
+
+## Current State
+The authentication system is currently stubbed out and needs full implementation.
+
+## Rust Backend (auth.rs)
+- Implement PKCE flow for Cognito OAuth
+- Use environment variables for configuration:
+  - `VITE_COGNITO_APP_CLIENT_ID`
+  - `VITE_COGNITO_USER_POOL_ID` 
+  - `VITE_COGNITO_REGION`
+- Generate code verifier and challenge
+- Exchange authorization code for tokens
+- Refresh tokens automatically
+- Store refresh token in keychain
+
+## Frontend (auth.ts)
+- Generate PKCE code verifier
+- Open browser for authorization
+- Handle OAuth callback
+- Store tokens securely
+- Check token validity before API calls
+- Handle token refresh automatically
+
+## Environment Variables
+Store in [.env.test](mdc:.env.test):
+```
+VITE_COGNITO_APP_CLIENT_ID=<client_id>
+VITE_COGNITO_USER_POOL_ID=<pool_id>
+VITE_COGNITO_REGION=us-east-1
+VITE_REDIRECT_URL=http://localhost:5317/callback
+```
+
+## Key Functions to Implement
+- `exchange_code()` - Exchange auth code for tokens
+- `get_tokens()` - Get valid tokens (refresh if needed)
+- `logout()` - Clear stored tokens
+- `handle_callback_from_url()` - Process OAuth callback
+
+## Security Considerations
+- Never log sensitive tokens
+- Use secure keychain storage
+- Validate token expiration
+- Handle network errors gracefully

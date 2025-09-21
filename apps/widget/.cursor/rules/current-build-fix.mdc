@@ -1,0 +1,33 @@
+---
+description: Fix for current icon compilation error
+---
+
+# Current Build Fix: Icon Compilation Error
+
+## Problem
+The build fails with: `failed to read icon /path/to/icons/icon.png: No such file or directory`
+
+## Root Cause
+The [src-tauri/tauri.conf.json](mdc:src-tauri/tauri.conf.json) is missing the `bundle` section with empty `icon` array.
+
+## Solution
+Add this to the `tauri` section in [src-tauri/tauri.conf.json](mdc:src-tauri/tauri.conf.json):
+
+```json
+"bundle": {
+  "identifier": "com.cloudcapital.widget",
+  "icon": []
+}
+```
+
+## Complete Fix Steps
+1. Update [src-tauri/tauri.conf.json](mdc:src-tauri/tauri.conf.json) with bundle section
+2. Clean build cache: `cd src-tauri && cargo clean && cd ..`
+3. Run dev: `npm run tauri:dev`
+
+## Verification
+After fix, the build should:
+- Compile without icon errors
+- Open a 480×200 window
+- Show "CloudCapital (Preview)" content
+- Exit cleanly when window is closed
