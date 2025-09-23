@@ -1,4 +1,14 @@
 
+# Data source to get the provider target group from BFF ALB
+data "terraform_remote_state" "bff" {
+  backend = "s3"
+  config = {
+    bucket = "tf-cloudcapital-test"
+    key    = "test/apps/bff/terraform.tfstate"
+    region = "us-east-1"
+  }
+}
+
 # CloudWatch Logs
 resource "aws_cloudwatch_log_group" "this" {
   name              = var.name_prefix
@@ -13,28 +23,7 @@ resource "aws_ecr_repository" "repo" {
   image_scanning_configuration { scan_on_push = true }
 }
 
-# Security groups
-resource "aws_security_group" "alb_sg" {
-  name        = "${var.name_prefix}-alb-sg"
-  description = "Internal ALB SG"
-  vpc_id      = var.vpc_id
-
-  egress {
-    cidr_blocks = ["0.0.0.0/0"]
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-  }
-}
-
-# Allow HTTP from VPC CIDR only (internal)
-resource "aws_vpc_security_group_ingress_rule" "alb_http_from_vpc" {
-  security_group_id = aws_security_group.alb_sg.id
-  cidr_ipv4         = data.aws_vpc.vpc.cidr_block
-  from_port         = 80
-  to_port           = 80
-  ip_protocol       = "tcp"
-}
+# Security groups - ALB security group removed since using BFF ALB
 
 resource "aws_security_group" "svc_sg" {
   name        = "${var.name_prefix}-svc-sg"
@@ -51,76 +40,13 @@ resource "aws_security_group" "svc_sg" {
 
 resource "aws_vpc_security_group_ingress_rule" "svc_from_alb" {
   security_group_id = aws_security_group.svc_sg.id
-  referenced_security_group_id = aws_security_group.alb_sg.id
+  referenced_security_group_id = data.terraform_remote_state.bff.outputs.alb_security_group_id
   from_port         = var.container_port
   to_port           = var.container_port
   ip_protocol       = "tcp"
 }
 
-# Internal ALB
-resource "aws_lb" "alb" {
-  name               = "${var.name_prefix}-alb"
-  internal           = true
-  load_balancer_type = "application"
-  security_groups    = [aws_security_group.alb_sg.id]
-  subnets            = var.subnet_ids
-}
-
-# Target Groups (HTTP)
-resource "aws_lb_target_group" "stable" {
-  name        = "${var.name_prefix}-stable-tg"
-  port        = var.container_port
-  protocol    = "HTTP"
-  vpc_id      = var.vpc_id
-  target_type = "ip"
-  health_check {
-    path                = var.health_check_path
-    healthy_threshold   = 2
-    unhealthy_threshold = 2
-    interval            = 30
-    matcher             = "200-399"
-  }
-}
-
-resource "aws_lb_target_group" "canary" {
-  name        = "${var.name_prefix}-canary-tg"
-  port        = var.container_port
-  protocol    = "HTTP"
-  vpc_id      = var.vpc_id
-  target_type = "ip"
-  health_check {
-    path                = var.health_check_path
-    healthy_threshold   = 2
-    unhealthy_threshold = 2
-    interval            = 30
-    matcher             = "200-399"
-  }
-}
-
-# Listener with weighted forward
-resource "aws_lb_listener" "http" {
-  load_balancer_arn = aws_lb.alb.arn
-  port              = 80
-  protocol          = "HTTP"
-
-  default_action {
-    type = "forward"
-    forward {
-      target_group {
-        arn    = aws_lb_target_group.stable.arn
-        weight = var.alb_canary_weights.stable
-      }
-      target_group {
-        arn    = aws_lb_target_group.canary.arn
-        weight = var.alb_canary_weights.canary
-      }
-      stickiness {
-        enabled  = false
-        duration = 1
-      }
-    }
-  }
-}
+# Internal ALB and related resources removed - now using BFF ALB with path-based routing
 
 # IAM: task execution (ECR pulls + logs)
 data "aws_iam_policy_document" "exec_assume" {
@@ -217,6 +143,26 @@ data "aws_iam_policy_document" "task" {
       "${data.aws_dynamodb_table.core.arn}/index/*"
     ]
   }
+  statement {
+    sid     = "TenantsTableAccess"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem"
+    ]
+    resources = [
+      "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/aws-provider-test-tenants"
+    ]
+  }
+  statement {
+    sid     = "EventBridgeAccess"
+    actions = [
+      "events:PutEvents"
+    ]
+    resources = [
+      "arn:aws:events:${var.aws_region}:${data.aws_caller_identity.current.account_id}:event-bus/cloudcapital-test-event-bus"
+    ]
+  }
 }
 data "aws_iam_policy_document" "task_assume" {
   statement {
@@ -227,6 +173,9 @@ data "aws_iam_policy_document" "task_assume" {
     }
   }
 }
+
+# Data sources
+data "aws_caller_identity" "current" {}
 
 # DynamoDB table lookup
 data "aws_dynamodb_table" "core" {
@@ -271,7 +220,13 @@ resource "aws_ecs_task_definition" "td" {
         { name = "LOG_LEVEL",       value = "INFO" },
         { name = "AWS_REGION",      value = var.aws_region },
         { name = "DEFAULT_CURRENCY",value = "USD" },
-        { name = "DDB_TABLE",       value = var.ddb_table_name }
+        { name = "DDB_TABLE",       value = var.ddb_table_name },
+        { name = "TENANTS_TABLE",   value = "aws-provider-test-tenants" },
+        { name = "PROVIDER_ACCOUNT_ID", value = data.aws_caller_identity.current.account_id },
+        { name = "PROVIDER_ROLE_NAME", value = "CloudCapitalProviderRole" },
+        { name = "JWT_JWKS_URL",    value = var.jwt_jwks_url },
+        { name = "JWT_AUDIENCE",    value = var.jwt_audience },
+        { name = "JWT_ISSUER",      value = var.jwt_issuer }
       ], var.customer_role_arn != "" ? [{ name = "CUSTOMER_ROLE_ARN", value = var.customer_role_arn }] : [])
       logConfiguration = {
         logDriver = "awslogs",
@@ -300,7 +255,7 @@ resource "aws_ecs_service" "stable" {
   }
 
   load_balancer {
-    target_group_arn = aws_lb_target_group.stable.arn
+    target_group_arn = data.terraform_remote_state.bff.outputs.provider_stable_target_group_arn
     container_name   = "aws-provider"
     container_port   = var.container_port
   }
@@ -322,7 +277,7 @@ resource "aws_ecs_service" "canary" {
   }
 
   load_balancer {
-    target_group_arn = aws_lb_target_group.canary.arn
+    target_group_arn = data.terraform_remote_state.bff.outputs.provider_canary_target_group_arn
     container_name   = "aws-provider"
     container_port   = var.container_port
   }

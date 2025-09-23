@@ -18,6 +18,17 @@ output "security_group_id" {
   value       = aws_security_group.ecs_sg.id
 }
 
+output "ddb_and_events_policy_arn" {
+  description = "ARN of the DynamoDB and EventBridge policy"
+  value       = aws_iam_policy.ddb_and_events.arn
+}
+
+output "task_role_arn" {
+  description = "ARN of the ECS task role"
+  value       = aws_iam_role.ecs_task_role.arn
+}
+
+
 
 
 

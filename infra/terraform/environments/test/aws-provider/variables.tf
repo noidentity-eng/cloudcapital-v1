@@ -63,3 +63,28 @@ variable "ddb_table_name" {
   type    = string
   default = "cloudcapital-core-test"
 }
+
+variable "jwt_jwks_url" {
+  type        = string
+  description = "JWKS URL for JWT validation"
+}
+
+variable "jwt_audience" {
+  type        = string
+  default     = "cloudcapital-provider"
+  description = "Expected JWT audience"
+}
+
+variable "jwt_issuer" {
+  type        = string
+  description = "Expected JWT issuer"
+}
+
+variable "tags" {
+  type = map(string)
+  default = {
+    Environment = "test"
+    Project     = "cloudcapital"
+    Service     = "aws-provider"
+  }
+}

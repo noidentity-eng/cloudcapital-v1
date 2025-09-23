@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     # Environment
-    ENV: str = "test"
+    PROVIDER_ENV: str = "test"
     PORT: int = 8080
     LOG_LEVEL: str = "INFO"
     
@@ -13,6 +13,20 @@ class Settings(BaseSettings):
     AWS_REGION: str = "us-east-1"
     DEFAULT_CURRENCY: str = "USD"
     CUSTOMER_ROLE_ARN: Optional[str] = None  # optional cross-account
+    
+    # DynamoDB Tables
+    DDB_TABLE_TENANTS: str = "cloudcapital-aws-provider-test-tenants"
+    DDB_TABLE_CACHED_COST: str = "cloudcapital-aws-provider-test-cached-cost"
+    TENANTS_TABLE: str = "aws-provider-test-tenants"
+    
+    # Provider Configuration
+    PROVIDER_ACCOUNT_ID: Optional[str] = None
+    PROVIDER_ROLE_NAME: Optional[str] = None
+    
+    # Cache TTL settings
+    CACHE_TTL_SECONDS: int = 900      # 15 minutes
+    ASSUME_ROLE_TTL_SECONDS: int = 900  # 15 minutes
+    ALERTS_DEDUPE_TTL_SECONDS: int = 86400  # 24 hours
     
     # Data source configuration (fallback defaults for single-tenant dev mode)
     DATASOURCE_MONTHLY: str = "CE"    # CUR or CE (fallback default)
@@ -26,11 +40,17 @@ class Settings(BaseSettings):
     CUR_PAYER_ACCOUNT_ID: Optional[str] = None  # if aggregating org-wide
     CUR_TIMEZONE: str = "UTC"
     
-    # Cache TTL settings
-    CACHE_TTL_BASIC: int = 900      # 15 minutes
-    CACHE_TTL_MONTHLY: int = 1800   # 30 minutes
-    CACHE_TTL_DAILY: int = 900      # 15 minutes
-    CACHE_TTL_NOTIFS: int = 300     # 5 minutes
+    # JWT Validation
+    JWT_JWKS_URL: Optional[str] = None
+    JWT_AUDIENCE: str = "cloudcapital-provider"
+    JWT_ISSUER: str = "cloudcapital-bff"
+    
+    # Kill Switch Flags
+    ENABLE_COST_EXPLORER: bool = True
+    ENABLE_CACHING: bool = True
+    ENABLE_MULTI_TENANT: bool = True
+    ENABLE_HOTSPOT_DETECTION: bool = True
+    ENABLE_ALERT_GENERATION: bool = True
     
     class Config:
         env_file = ".env.test"

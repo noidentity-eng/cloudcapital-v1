@@ -1,44 +1,42 @@
-from fastapi import Depends, HTTPException, status, Header
-from jose import jwt
-import httpx, json, time
+import jwt
+import json
+from datetime import datetime, timedelta
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from .config import settings
-from .cache import r
 
-JWKS_URL = f"https://cognito-idp.{settings.COGNITO_REGION}.amazonaws.com/{settings.COGNITO_USER_POOL_ID}/.well-known/jwks.json"
+def mint_provider_jwt(sub: str, tenant_id: str) -> str:
+    """Mint RS256 JWT for provider authentication"""
+    now = datetime.utcnow()
+    
+    payload = {
+        "iss": settings.JWT_ISS,
+        "aud": settings.PROVIDER_AUD,
+        "sub": sub,
+        "tenant_id": tenant_id,
+        "exp": now + timedelta(minutes=5),
+        "iat": now,
+        "jti": f"bff_{tenant_id}_{int(now.timestamp())}"
+    }
+    
+    headers = {
+        "kid": settings.JWT_KID,
+        "alg": "RS256"
+    }
+    
+    return jwt.encode(
+        payload,
+        settings.private_key,
+        algorithm="RS256",
+        headers=headers
+    )
 
-def get_jwks():
-    key = "jwks"
-    data = r.get(key)
-    if data: return json.loads(data)
-    resp = httpx.get(JWKS_URL, timeout=10)
-    resp.raise_for_status()
-    jwks = resp.json()
-    r.setex(key, settings.JWKS_TTL, json.dumps(jwks))
-    return jwks
-
-def verify_token(auth: str = Header(..., alias="Authorization")):
-    if not auth.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing bearer token")
-    token = auth.split(" ",1)[1]
-    jwks = get_jwks()
-    headers = jwt.get_unverified_header(token)
-    kid = headers.get("kid")
-    key = next((k for k in jwks["keys"] if k["kid"] == kid), None)
-    if not key:
-        r.delete("jwks")  # force refresh next time
-        raise HTTPException(status_code=401, detail="Invalid token key")
-
+def public_jwks() -> dict:
+    """Load JWKS from static file"""
     try:
-        claims = jwt.decode(
-            token,
-            key,
-            algorithms=[key.get("alg","RS256")],
-            audience=settings.COGNITO_APP_CLIENT_ID,
-            issuer=f"https://cognito-idp.{settings.COGNITO_REGION}.amazonaws.com/{settings.COGNITO_USER_POOL_ID}",
-            options={"verify_at_hash": False},
-        )
+        import os
+        jwks_path = os.path.join(os.path.dirname(__file__), "jwks.json")
+        with open(jwks_path, "r") as f:
+            return json.load(f)
     except Exception as e:
-        raise HTTPException(status_code=401, detail=f"Token invalid: {str(e)}")
-
-    # simple device/session enforcement hook can live here later
-    return claims
+        raise ValueError(f"Failed to load JWKS: {e}")

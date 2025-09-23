@@ -70,3 +70,19 @@ variable "cognito_user_pool_id" {
 variable "cognito_app_client_id" {
   type = string
 }
+
+# JWT Configuration
+variable "jwt_private_key_ssm_param_name" {
+  type        = string
+  description = "SSM Parameter name storing base64 PEM"
+}
+
+variable "jwt_kid" {
+  type        = string
+  description = "JWT key identifier"
+}
+
+variable "jwt_iss" {
+  type        = string
+  description = "JWT issuer"
+}

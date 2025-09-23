@@ -1,5 +1,10 @@
 locals { log_group = "/ecs/bff-test" }
 
+# SSM Parameter data source
+data "aws_ssm_parameter" "jwt_key" {
+  name = var.jwt_private_key_ssm_param_name
+}
+
 resource "aws_cloudwatch_log_group" "this" {
   name              = local.log_group
   retention_in_days = 14
@@ -86,6 +91,48 @@ resource "aws_lb_target_group" "canary" {
   }
 }
 
+# AWS Provider stable target group for path-based routing
+resource "aws_lb_target_group" "provider_stable" {
+  name        = "aws-provider-test-stable-tg"
+  port        = 8080  # AWS provider port
+  protocol    = "HTTP"
+  vpc_id      = var.vpc_id
+  target_type = "ip"
+  health_check {
+    path                = "/provider/healthz"
+    matcher             = "200-399"
+    interval            = 30
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
+  tags = {
+    Service = "aws-provider"
+    Environment = "test"
+    Type = "stable"
+  }
+}
+
+# AWS Provider canary target group for path-based routing
+resource "aws_lb_target_group" "provider_canary" {
+  name        = "aws-provider-test-canary-tg"
+  port        = 8080  # AWS provider port
+  protocol    = "HTTP"
+  vpc_id      = var.vpc_id
+  target_type = "ip"
+  health_check {
+    path                = "/provider/healthz"
+    matcher             = "200-399"
+    interval            = 30
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
+  tags = {
+    Service = "aws-provider"
+    Environment = "test"
+    Type = "canary"
+  }
+}
+
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.alb.arn
   port = 80
@@ -101,6 +148,36 @@ resource "aws_lb_listener" "http" {
         arn    = aws_lb_target_group.canary.arn
         weight = var.alb_canary_weights.canary
       }
+    }
+  }
+}
+
+# Path-based routing rule for provider with weighted routing
+resource "aws_lb_listener_rule" "provider_path" {
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 100
+
+  action {
+    type = "forward"
+    forward {
+      target_group {
+        arn    = aws_lb_target_group.provider_stable.arn
+        weight = 100  # Default to stable, can be adjusted via terraform.tfvars
+      }
+      target_group {
+        arn    = aws_lb_target_group.provider_canary.arn
+        weight = 0    # Default to 0, can be adjusted via terraform.tfvars
+      }
+      stickiness {
+        enabled  = false
+        duration = 1
+      }
+    }
+  }
+
+  condition {
+    path_pattern {
+      values = ["/provider/*"]
     }
   }
 }
@@ -122,6 +199,29 @@ resource "aws_iam_role" "exec" {
 resource "aws_iam_role_policy_attachment" "exec_attach" {
   role = aws_iam_role.exec.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+# SSM Policy for JWT key access
+resource "aws_iam_policy" "ssm_policy" {
+  name = "bff-test-ssm-policy"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ssm:GetParameter",
+          "ssm:GetParameters"
+        ]
+        Resource = data.aws_ssm_parameter.jwt_key.arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "exec_ssm_attach" {
+  role = aws_iam_role.exec.name
+  policy_arn = aws_iam_policy.ssm_policy.arn
 }
 
 data "aws_iam_policy_document" "task_assume" {
@@ -186,7 +286,17 @@ resource "aws_ecs_task_definition" "td" {
         {"name":"COGNITO_REGION","value":"${var.cognito_region}"},
         {"name":"COGNITO_USER_POOL_ID","value":"${var.cognito_user_pool_id}"},
         {"name":"COGNITO_APP_CLIENT_ID","value":"${var.cognito_app_client_id}"},
-        {"name":"REDIS_URL","value":"redis://localhost:6379"}
+        {"name":"COGNITO_AUDIENCE","value":"${var.cognito_app_client_id}"},
+        {"name":"AUTH_REQUIRED","value":"false"},
+        {"name":"REDIS_URL","value":"redis://localhost:6379"},
+        {"name":"JWT_KID","value":"${var.jwt_kid}"},
+        {"name":"JWT_ISS","value":"${var.jwt_iss}"}
+      ],
+      "secrets": [
+        {
+          "name": "JWT_PRIVATE_KEY_PEM_BASE64",
+          "valueFrom": data.aws_ssm_parameter.jwt_key.arn
+        }
       ],
       "logConfiguration":{
         "logDriver":"awslogs",

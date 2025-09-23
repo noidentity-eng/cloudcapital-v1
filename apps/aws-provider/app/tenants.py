@@ -19,7 +19,7 @@ class TenantManager:
         self.ddb_client = boto3.client('dynamodb', region_name=settings.AWS_REGION)
         # Use DDB_TABLE env var if available, otherwise fall back to env-based naming
         import os
-        self.table_name = os.getenv('DDB_TABLE', f"cloudcapital-core-{settings.ENV}")
+        self.table_name = os.getenv('DDB_TABLE', f"cloudcapital-core-{settings.PROVIDER_ENV}")
         
         # LRU cache for tenant configs (max 100 entries, 5 minute TTL)
         self._config_cache: Dict[str, tuple] = {}

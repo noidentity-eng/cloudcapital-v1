@@ -19,7 +19,7 @@ router = APIRouter()
 ce_client = CeClient()
 
 
-@ttl_cache(settings.CACHE_TTL_BASIC)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_basic_snapshot(tenant_config: Optional[TenantConfig] = None) -> Dict[str, Any]:
     """Get basic snapshot data with caching."""
     try:

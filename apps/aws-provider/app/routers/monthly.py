@@ -28,7 +28,7 @@ orgs_client = OrgsClient()
 athena_client = AthenaClient() if settings.ATHENA_DATABASE and settings.ATHENA_TABLE else None
 
 
-@ttl_cache(settings.CACHE_TTL_MONTHLY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_top_services_data(limit: int = 3, tenant_config: Optional[TenantConfig] = None) -> Dict[str, Any]:
     """Get top services data with caching."""
     try:
@@ -92,7 +92,7 @@ def get_top_services_data(limit: int = 3, tenant_config: Optional[TenantConfig] 
         raise HTTPException(status_code=500, detail="Failed to retrieve top services data")
 
 
-@ttl_cache(settings.CACHE_TTL_MONTHLY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_accounts_data() -> Dict[str, Any]:
     """Get accounts data with caching."""
     try:
@@ -136,7 +136,7 @@ def get_accounts_data() -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail="Failed to retrieve accounts data")
 
 
-@ttl_cache(settings.CACHE_TTL_MONTHLY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_coverage_data() -> Dict[str, Any]:
     """Get coverage and utilization data with caching."""
     try:
@@ -166,7 +166,7 @@ def get_coverage_data() -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail="Failed to retrieve coverage data")
 
 
-@ttl_cache(settings.CACHE_TTL_MONTHLY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_credits_data() -> Dict[str, Any]:
     """Get credits data with caching."""
     try:
@@ -197,7 +197,7 @@ def get_credits_data() -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail="Failed to retrieve credits data")
 
 
-@ttl_cache(settings.CACHE_TTL_MONTHLY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_savings_opportunities_data() -> Dict[str, Any]:
     """Get savings opportunities data with caching (placeholder)."""
     try:

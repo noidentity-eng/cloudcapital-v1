@@ -1,7 +1,10 @@
 import structlog
+import boto3
 from fastapi import FastAPI
 from .config import settings
-from .routers import basic, monthly, daily, notifications
+from .routers import basic, monthly, daily, notifications, tenants
+from .core.security import argon2_hasher, sts_session_cache, JWTValidator, TenantAllowlist
+from .core.async_recompute import CacheManager
 
 # Configure structured logging
 structlog.configure(
@@ -28,14 +31,15 @@ logger = structlog.get_logger()
 app = FastAPI(
     title="CloudCapital AWS Provider",
     description="AWS Cost Explorer integration for CloudCapital",
-    version="0.1.2"
+    version="0.2.0"
 )
 
-# Include routers
-app.include_router(basic.router, tags=["basic"])
-app.include_router(monthly.router, tags=["monthly"])
-app.include_router(daily.router, tags=["daily"])
-app.include_router(notifications.router, tags=["notifications"])
+# Include routers with /provider prefix for ALB path-based routing
+app.include_router(basic.router, prefix="/provider", tags=["basic"])
+app.include_router(monthly.router, prefix="/provider", tags=["monthly"])
+app.include_router(daily.router, prefix="/provider", tags=["daily"])
+app.include_router(notifications.router, prefix="/provider", tags=["notifications"])
+app.include_router(tenants.router)
 
 
 @app.get("/healthz")
@@ -45,13 +49,49 @@ async def health_check():
     """
     return {"status": "healthy", "service": "aws-provider"}
 
+@app.get("/provider/healthz")
+async def provider_health_check():
+    """
+    Provider health check endpoint for ALB path-based routing
+    """
+    return {"status": "healthy", "service": "aws-provider"}
+
 
 @app.on_event("startup")
 async def startup_event():
-    logger.info("CloudCapital AWS Provider starting up", 
-               env=settings.ENV, 
-               port=settings.PORT,
-               aws_region=settings.AWS_REGION)
+    """Initialize global components on startup."""
+    try:
+        # Initialize DynamoDB client
+        ddb_client = boto3.client('dynamodb', region_name=settings.AWS_REGION)
+        
+        # Initialize global components
+        global jwt_validator, tenant_allowlist, cache_manager
+        
+        if settings.JWT_JWKS_URL:
+            jwt_validator = JWTValidator(
+                jwks_url=settings.JWT_JWKS_URL,
+                audience=settings.JWT_AUDIENCE,
+                issuer=settings.JWT_ISSUER
+            )
+        
+        tenant_allowlist = TenantAllowlist(
+            ddb_client=ddb_client,
+            table_name=settings.DDB_TABLE_TENANTS
+        )
+        
+        cache_manager = CacheManager(
+            ddb_client=ddb_client,
+            cached_cost_table=settings.DDB_TABLE_CACHED_COST
+        )
+        
+        logger.info("AWS Provider started successfully", 
+                   version="0.2.0",
+                   env=settings.PROVIDER_ENV,
+                   region=settings.AWS_REGION)
+        
+    except Exception as e:
+        logger.error("Failed to initialize AWS Provider", error=str(e))
+        raise
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -64,7 +104,7 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=settings.PORT,
         log_level=settings.LOG_LEVEL.lower(),
-        reload=settings.ENV == "test"
+        reload=settings.PROVIDER_ENV == "test"
     )
 
 

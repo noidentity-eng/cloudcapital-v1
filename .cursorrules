@@ -1,0 +1,19 @@
+# --- add/adjust ---
+[include]
+apps/bff/**
+docs/bff/**
+docs/provider/SERVICE_CONTRACTS.md
+
+[ignore]
+**/.git/**, **/node_modules/**, **/dist/**, **/build/**, **/target/**
+**/.terraform/**, **/.terraform.lock.hcl, **/*.tfstate*, **/*.tfplan, **/crash.log
+**/*.png, **/*.jpg, **/*.svg, **/*.pdf
+**/package-lock.json, **/pnpm-lock.yaml, **/yarn.lock
+**/__pycache__/**, **/*.pyc
+apps/azure-provider/**, apps/gcp-provider/**
+
+[bundles]
+provider-core = apps/aws-provider/**, docs/provider/**
+provider-deploy = infra/ecr/**, infra/ecs/**, infra/alb/**, infra/network/**, docs/provider/DEPLOYMENT.md
+bff-core = apps/bff/**, docs/bff/**, docs/provider/SERVICE_CONTRACTS.md
+contracts = docs/provider/SERVICE_CONTRACTS.md

@@ -1,0 +1,12 @@
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "kid": "bff-test-stable",
+      "alg": "RS256",
+      "use": "sig",
+      "n": "tGu4wfdi6H-USQ0xEi4DhX6C1Erp5aICKyhIcxFXLC6ZcTVm4ffv7BTCAfTtkZPbJf-R1oJK_WskrRbYekEYw5KR2oQZNeUa1nxf1bN7S9qR9fWvFkaE0NCg62ktu7zjpoaDYzEKKGd2MXX1-q5GBlTZJGQLU1rYgW7Js-au17TIUTCGFlgRtjEGkR83_cTNX0RE8k4iO-44p246Qjbes12Py2d8mGdpMTGB39a9gca_iSVUdKROx1a1U-GQVZBd8qmfVHicQodUOhGN0nFaST2t-FWv7UrCSM9GDmxVUAC7vaeNOZuuTp9W0LS3uFMNwp5ZFiBDMZneBn_U-C4rjQ",
+      "e": "AQAB"
+    }
+  ]
+}

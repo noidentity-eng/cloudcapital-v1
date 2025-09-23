@@ -10,8 +10,13 @@ aws_provider_url = "http://internal-aws-provider-test-alb-251308470.us-east-1.el
 ddb_table_name   = "cloudcapital-core-test"
 
 cognito_region       = "us-east-1"
-cognito_user_pool_id = "us-east-1_placeholder"
-cognito_app_client_id= "placeholder"
+cognito_user_pool_id = "us-east-1_EYkX2d6mZ"
+cognito_app_client_id= "busdae8fd42b0107m6gq8hgm8"
+
+# JWT Configuration
+jwt_private_key_ssm_param_name = "/cloudcapital/test/bff/JWT_PRIVATE_KEY_PEM_BASE64"
+jwt_kid = "bff-test-stable"
+jwt_iss = "https://bff.test.cloudcapital.io"
 
 desired_count_stable = 1
 desired_count_canary = 0

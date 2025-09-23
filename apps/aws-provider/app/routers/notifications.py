@@ -18,7 +18,7 @@ router = APIRouter()
 budgets_client = BudgetsClient()
 
 
-@ttl_cache(settings.CACHE_TTL_NOTIFS)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_budget_alerts_data() -> List[Dict[str, Any]]:
     """Get budget alerts data with caching."""
     try:

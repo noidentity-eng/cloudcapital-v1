@@ -22,7 +22,7 @@ ce_client = CeClient()
 athena_client = AthenaClient() if settings.ATHENA_DATABASE and settings.ATHENA_TABLE else None
 
 
-@ttl_cache(settings.CACHE_TTL_DAILY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_anomalies_data() -> List[Dict[str, Any]]:
     """Get anomalies data with caching."""
     try:
@@ -34,7 +34,7 @@ def get_anomalies_data() -> List[Dict[str, Any]]:
         return []
 
 
-@ttl_cache(settings.CACHE_TTL_DAILY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_data_transfer_data() -> List[Dict[str, Any]]:
     """Get data transfer costs data with caching."""
     try:
@@ -51,7 +51,7 @@ def get_data_transfer_data() -> List[Dict[str, Any]]:
         return []
 
 
-@ttl_cache(settings.CACHE_TTL_DAILY)
+@ttl_cache(settings.CACHE_TTL_SECONDS)
 def get_first_time_charges_data() -> List[Dict[str, Any]]:
     """Get first-time charges data with caching."""
     try:

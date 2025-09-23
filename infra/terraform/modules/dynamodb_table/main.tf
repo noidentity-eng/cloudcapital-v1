@@ -92,3 +92,4 @@ resource "aws_iam_role_policy" "ddb_access_policy" {
 
 
 
+

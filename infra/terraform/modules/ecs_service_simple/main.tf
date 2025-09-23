@@ -143,6 +143,43 @@ resource "aws_iam_role_policy_attachment" "ce_access" {
   policy_arn = var.ce_access_role_arn
 }
 
+# IAM Policy for DynamoDB and EventBridge access
+resource "aws_iam_policy" "ddb_and_events" {
+  name        = "${var.service_name}-ddb-and-events"
+  description = "Policy for DynamoDB and EventBridge access for ${var.service_name}"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem"
+        ]
+        Resource = "arn:aws:dynamodb:${var.region}:${var.account_id}:table/aws-provider-test-tenants"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "events:PutEvents"
+        ]
+        Resource = "arn:aws:events:${var.region}:${var.account_id}:event-bus/cloudcapital-test-event-bus"
+      }
+    ]
+  })
+
+  tags = var.tags
+}
+
+# Attach the policy to the task role
+resource "aws_iam_role_policy_attachment" "ddb_and_events" {
+  role       = aws_iam_role.ecs_task_role.name
+  policy_arn = aws_iam_policy.ddb_and_events.arn
+}
+
+
 
 
 
