@@ -1,10 +1,10 @@
 .PHONY: build push run test clean
 
 # Configuration
-IMAGE_NAME = cloudcapital-bff
-TAG = v0.1.0
-REGISTRY = 123456789012.dkr.ecr.us-east-1.amazonaws.com
-FULL_IMAGE = $(REGISTRY)/$(IMAGE_NAME)-test:$(TAG)
+IMAGE_NAME = bff-test
+TAG = v0.1.7
+REGISTRY = 874962954977.dkr.ecr.us-east-1.amazonaws.com
+FULL_IMAGE = $(REGISTRY)/$(IMAGE_NAME):$(TAG)
 
 # Build the Docker image
 build:

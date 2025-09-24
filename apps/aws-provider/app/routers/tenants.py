@@ -101,7 +101,8 @@ async def create_external_id(
             if existing_external_id:
                 return ExternalIdResponse(
                     external_id=existing_external_id,
-                    trust_policy=_trust_policy_snippet(existing_external_id)
+                    trust_policy=_trust_policy_snippet(existing_external_id),
+                    tenant_handoff_files=_get_tenant_handoff_files()
                 )
         
         # Generate new external_id

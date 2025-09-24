@@ -1,6 +1,7 @@
 import os
 from typing import List, Optional
 from pydantic_settings import BaseSettings
+from functools import lru_cache
 
 
 class Settings(BaseSettings):
@@ -17,7 +18,8 @@ class Settings(BaseSettings):
     # DynamoDB Tables
     DDB_TABLE_TENANTS: str = "cloudcapital-aws-provider-test-tenants"
     DDB_TABLE_CACHED_COST: str = "cloudcapital-aws-provider-test-cached-cost"
-    TENANTS_TABLE: str = "aws-provider-test-tenants"
+    TENANTS_TABLE: str = "cloudcapital-core-test"  # Use BFF's table
+    DDB_TABLE_NAME: str = "cloudcapital-core-test"  # Tenant metadata table
     
     # Provider Configuration
     PROVIDER_ACCOUNT_ID: Optional[str] = None
@@ -27,6 +29,12 @@ class Settings(BaseSettings):
     CACHE_TTL_SECONDS: int = 900      # 15 minutes
     ASSUME_ROLE_TTL_SECONDS: int = 900  # 15 minutes
     ALERTS_DEDUPE_TTL_SECONDS: int = 86400  # 24 hours
+    
+    # Tenant-specific settings
+    DEFAULT_TENANT_ROLE_NAME: str = "CloudCapitalMonitoredRole"
+    ASSUME_ROLE_SESSION_NAME: str = "cloudcapital-provider"
+    ASSUME_ROLE_DURATION_SECONDS: int = 3600
+    CRED_CACHE_TTL_SECONDS: int = 3300  # Must be <= duration seconds
     
     # Data source configuration (fallback defaults for single-tenant dev mode)
     DATASOURCE_MONTHLY: str = "CE"    # CUR or CE (fallback default)
@@ -59,5 +67,9 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
+
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings()
 
 

@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Header, Query, Request, Depends
 from fastapi.responses import JSONResponse
 import structlog
 from .config import settings
+from .settings import settings as tenant_settings
 from .auth import mint_provider_jwt, public_jwks
 from .auth_inbound import validate_widget_jwt
 from .provider_client import call_provider
@@ -50,6 +51,15 @@ async def startup_event():
         bff_env=settings.BFF_ENV
     )
 
+# Soft validation at startup; warn loudly if misconfigured
+@app.on_event("startup")
+async def _startup_validate():
+    if not tenant_settings.PROVIDER_BASE_URL:
+        logger.error("BFF misconfig: PROVIDER_BASE_URL is not set. "
+                    "Set it in ECS task env or .env.test. Service will run but pass-through/snapshot will fail.")
+    if not tenant_settings.EVENTBRIDGE_BUS_ARN:
+        logger.warning("EVENTBRIDGE_BUS_ARN not set (only affects /snapshot metadata).")
+
 @app.get("/healthz")
 async def health_check():
     """Health check endpoint"""
@@ -74,6 +84,12 @@ async def get_config_info():
         "aud": settings.PROVIDER_AUD,
         "bff_env": settings.BFF_ENV
     }
+
+# Routers (make sure these imports come AFTER settings so they can import it)
+from .routers import tenants as tenants_router
+from .routers import snapshot as snapshot_router
+app.include_router(tenants_router.router)
+app.include_router(snapshot_router.router)
 
 @app.get("/diag/jwks")
 async def get_jwks_diag():
@@ -248,48 +264,7 @@ async def get_hygiene_quickwins(
     """Get hygiene quick wins"""
     return await proxy_route(request, "/hygiene/quickwins", claims, x_tenant_id, refresh)
 
-# Tenant External ID Management Routes
-@app.post("/tenants/{tenant_id}/external-id")
-async def create_external_id(
-    tenant_id: str,
-    request: Request,
-    claims: Dict[str, Any] = Depends(require_auth),
-    x_tenant_id: Optional[str] = Header(None)
-):
-    """Create external ID if missing; return id + trust policy JSON"""
-    # Use x_tenant_id from header if provided, otherwise use path parameter
-    target_tenant_id = x_tenant_id or tenant_id
-    
-    # Verify tenant_id matches the authenticated user (if we have tenant validation)
-    # For now, we'll trust the JWT and use the provided tenant_id
-    
-    return await proxy_route(request, f"/provider/tenants/{target_tenant_id}/external-id", claims, target_tenant_id)
-
-@app.post("/tenants/{tenant_id}/rotate-external-id")
-async def rotate_external_id(
-    tenant_id: str,
-    request: Request,
-    claims: Dict[str, Any] = Depends(require_auth),
-    x_tenant_id: Optional[str] = Header(None)
-):
-    """Rotate external ID; return new id + trust policy JSON"""
-    # Use x_tenant_id from header if provided, otherwise use path parameter
-    target_tenant_id = x_tenant_id or tenant_id
-    
-    return await proxy_route(request, f"/provider/tenants/{target_tenant_id}/rotate-external-id", claims, target_tenant_id)
-
-@app.get("/tenants/{tenant_id}")
-async def get_tenant(
-    tenant_id: str,
-    request: Request,
-    claims: Dict[str, Any] = Depends(require_auth),
-    x_tenant_id: Optional[str] = Header(None)
-):
-    """Get tenant info with masked external_id + metadata"""
-    # Use x_tenant_id from header if provided, otherwise use path parameter
-    target_tenant_id = x_tenant_id or tenant_id
-    
-    return await proxy_route(request, f"/provider/tenants/{target_tenant_id}", claims, target_tenant_id)
+# Tenant External ID Management Routes are now handled by the tenants router
 
 if __name__ == "__main__":
     import uvicorn

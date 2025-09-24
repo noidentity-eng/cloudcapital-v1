@@ -1,8 +1,11 @@
 import structlog
 import boto3
+import os
 from fastapi import FastAPI
 from .config import settings
-from .routers import basic, monthly, daily, notifications, tenants
+from .routers import basic, monthly, daily, notifications, tenants, tenant_costs
+from . import debug_api
+from .debug_api import router as debug_router
 from .core.security import argon2_hasher, sts_session_cache, JWTValidator, TenantAllowlist
 from .core.async_recompute import CacheManager
 
@@ -40,6 +43,17 @@ app.include_router(monthly.router, prefix="/provider", tags=["monthly"])
 app.include_router(daily.router, prefix="/provider", tags=["daily"])
 app.include_router(notifications.router, prefix="/provider", tags=["notifications"])
 app.include_router(tenants.router)
+app.include_router(tenant_costs.router, prefix="/provider", tags=["tenant-costs"])
+# Conditionally mount debug router
+if os.getenv("DEBUG_MODE", "false").lower() == "true":
+    app.include_router(debug_router, prefix="/provider", tags=["debug"])
+
+# Optional: middleware to stash decoded JWT claims for /_debug/whoami
+@app.middleware("http")
+async def capture_claims(request, call_next):
+    # if your existing auth already decoded claims, attach them
+    # e.g., request.state.jwt_claims = {...}
+    return await call_next(request)
 
 
 @app.get("/healthz")
@@ -83,6 +97,22 @@ async def startup_event():
             ddb_client=ddb_client,
             cached_cost_table=settings.DDB_TABLE_CACHED_COST
         )
+        
+        # Log startup info for debugging
+        sts = boto3.client('sts')
+        try:
+            caller_identity = sts.get_caller_identity()
+            account = caller_identity.get('Account', 'unknown')
+            role = caller_identity.get('Arn', 'unknown')
+        except:
+            account = 'unknown'
+            role = 'unknown'
+        
+        logger.info("BOOT",
+                   table=settings.DDB_TABLE_TENANTS,
+                   region=settings.AWS_REGION,
+                   account=account,
+                   role=role)
         
         logger.info("AWS Provider started successfully", 
                    version="0.2.0",

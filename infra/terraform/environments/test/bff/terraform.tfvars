@@ -4,7 +4,7 @@ subnet_ids  = ["subnet-0347e84c301f8f1b0","subnet-07b2e7ffa43fdcee7"]
 ecs_cluster_name = "cc-ecs-test"
 
 image_repo  = "874962954977.dkr.ecr.us-east-1.amazonaws.com/bff-test"
-image_tag   = "v0.1.0"
+image_tag   = "v0.1.7"
 
 aws_provider_url = "http://internal-aws-provider-test-alb-251308470.us-east-1.elb.amazonaws.com"
 ddb_table_name   = "cloudcapital-core-test"

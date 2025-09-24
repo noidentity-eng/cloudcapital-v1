@@ -28,15 +28,17 @@ class CeClient:
         """Get month-to-date cost excluding credits/refunds/RI upfront."""
         try:
             first_of_month, today_utc = month_bounds_utc(datetime.utcnow())
+            # Calculate end of month for full month costs
+            end_of_month = (first_of_month + timedelta(days=32)).replace(day=1) - timedelta(days=1)
             
-            response = self.ce_client.get_cost_and_usage(
-                TimePeriod={
+            ce_params = {
+                'TimePeriod': {
                     'Start': first_of_month.strftime('%Y-%m-%d'),
-                    'End': today_utc.strftime('%Y-%m-%d')
+                    'End': end_of_month.strftime('%Y-%m-%d')
                 },
-                Granularity='DAILY',
-                Metrics=['BlendedCost'],
-                Filter={
+                'Granularity': 'MONTHLY',
+                'Metrics': ['UnblendedCost'],
+                'Filter': {
                     'Not': {
                         'Dimensions': {
                             'Key': 'RECORD_TYPE',
@@ -44,18 +46,40 @@ class CeClient:
                         }
                     }
                 }
-            )
+            }
+            
+            logger.debug("Calling Cost Explorer get_cost_and_usage",
+                        operation="get_cost_mtd",
+                        ce_parameters=ce_params,
+                        region=getattr(self.ce_client, '_client_config', {}).get('region_name'))
+            
+            response = self.ce_client.get_cost_and_usage(**ce_params)
+            
+            logger.debug("Cost Explorer response received",
+                        operation="get_cost_mtd",
+                        response_keys=list(response.keys()) if response else None,
+                        results_count=len(response.get('ResultsByTime', [])) if response else 0,
+                        first_result=response.get('ResultsByTime', [{}])[0] if response.get('ResultsByTime') else None)
             
             total_cost = 0.0
+            # With MONTHLY granularity, we get a single result
             for result in response.get('ResultsByTime', []):
-                for metric in result.get('Total', {}).get('BlendedCost', {}):
-                    total_cost += float(metric['Amount'])
+                # Access UnblendedCost.Amount directly
+                unblended_cost = result.get('Total', {}).get('UnblendedCost', {})
+                if unblended_cost and 'Amount' in unblended_cost:
+                    total_cost += float(unblended_cost['Amount'])
             
-            logger.info("MTD cost retrieved", total_cost=total_cost)
+            logger.info("MTD cost retrieved", 
+                       total_cost=total_cost,
+                       start_date=first_of_month.strftime('%Y-%m-%d'),
+                       end_date=today_utc.strftime('%Y-%m-%d'))
             return total_cost
             
         except Exception as e:
-            logger.error("Failed to get MTD cost", error=str(e))
+            logger.error("Failed to get MTD cost", 
+                        error=str(e),
+                        error_type=type(e).__name__,
+                        ce_parameters=ce_params if 'ce_params' in locals() else None)
             return 0.0
     
     def get_cost_prev_month_same_day(self) -> float:
@@ -74,8 +98,9 @@ class CeClient:
             
             total_cost = 0.0
             for result in response.get('ResultsByTime', []):
-                for metric in result.get('Total', {}).get('UnblendedCost', {}):
-                    total_cost += float(metric['Amount'])
+                unblended_cost = result.get('Total', {}).get('UnblendedCost', {})
+                if unblended_cost and 'Amount' in unblended_cost:
+                    total_cost += float(unblended_cost['Amount'])
             
             logger.info("Previous month same day cost retrieved", total_cost=total_cost)
             return total_cost
@@ -120,20 +145,33 @@ class CeClient:
         try:
             first_of_month, today_utc = month_bounds_utc(datetime.utcnow())
             
-            response = self.ce_client.get_cost_and_usage(
-                TimePeriod={
+            ce_params = {
+                'TimePeriod': {
                     'Start': first_of_month.strftime('%Y-%m-%d'),
                     'End': today_utc.strftime('%Y-%m-%d')
                 },
-                Granularity='MONTHLY',
-                Metrics=['UnblendedCost'],
-                GroupBy=[
+                'Granularity': 'MONTHLY',
+                'Metrics': ['UnblendedCost'],
+                'GroupBy': [
                     {
                         'Type': 'DIMENSION',
                         'Key': 'SERVICE'
                     }
                 ]
-            )
+            }
+            
+            logger.debug("Calling Cost Explorer get_cost_and_usage for services",
+                        operation="get_services_month",
+                        ce_parameters=ce_params,
+                        limit=limit,
+                        region=getattr(self.ce_client, '_client_config', {}).get('region_name'))
+            
+            response = self.ce_client.get_cost_and_usage(**ce_params)
+            
+            logger.debug("Cost Explorer services response received",
+                        operation="get_services_month",
+                        response_keys=list(response.keys()) if response else None,
+                        results_count=len(response.get('ResultsByTime', [])) if response else 0)
             
             services = []
             total_cost = 0.0
@@ -161,11 +199,17 @@ class CeClient:
             for service in services:
                 service['percentage'] = (service['amount'] / total_cost * 100) if total_cost > 0 else 0
             
-            logger.info("Top services retrieved", count=len(services), total_cost=total_cost)
+            logger.info("Top services retrieved", 
+                       count=len(services), 
+                       total_cost=total_cost,
+                       services=[s['service'] for s in services])
             return services
             
         except Exception as e:
-            logger.error("Failed to get top services", error=str(e))
+            logger.error("Failed to get top services", 
+                        error=str(e),
+                        error_type=type(e).__name__,
+                        ce_parameters=ce_params if 'ce_params' in locals() else None)
             return []
     
     def get_accounts_month(self) -> List[Dict[str, Any]]:

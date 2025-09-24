@@ -2,7 +2,7 @@
 
 # Configuration
 IMAGE_NAME = aws-provider-test
-TAG = v0.1.9
+TAG = v0.1.25-debug
 REGISTRY = 874962954977.dkr.ecr.us-east-1.amazonaws.com
 FULL_IMAGE = $(REGISTRY)/$(IMAGE_NAME):$(TAG)
 

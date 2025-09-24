@@ -15,9 +15,10 @@ class Meta(BaseModel):
 class TenantConfig(BaseModel):
     """Tenant configuration from DynamoDB."""
     tenant_id: str
-    tenant_name: str
+    tenant_name: Optional[str] = None
     role_arn: str
     external_id: str
+    aws_account_id: Optional[str] = None
     datasource_monthly: str = "CE"  # CUR or CE
     datasource_daily: str = "CE"    # CUR or CE
     athena_database: Optional[str] = None

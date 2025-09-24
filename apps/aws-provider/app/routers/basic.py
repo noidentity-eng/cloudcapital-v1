@@ -97,21 +97,48 @@ async def get_basic_overview(
         # Get tenant_id from query param or header
         resolved_tenant_id = tenant_id or x_tenant_id
         
+        logger.debug("Basic overview request received",
+                    tenant_id=tenant_id,
+                    x_tenant_id=x_tenant_id,
+                    resolved_tenant_id=resolved_tenant_id,
+                    has_customer_role_arn=bool(settings.CUSTOMER_ROLE_ARN))
+        
         # Handle tenant resolution
         tenant_config = None
         if resolved_tenant_id:
             # Multi-tenant mode
+            logger.debug("Multi-tenant mode: looking up tenant config",
+                        tenant_id=resolved_tenant_id)
             tenant_config = get_tenant_config(resolved_tenant_id)
             if not tenant_config:
+                logger.warning("Tenant not configured",
+                              tenant_id=resolved_tenant_id)
                 raise HTTPException(status_code=404, detail="TENANT_NOT_CONFIGURED")
+            else:
+                logger.debug("Tenant config found",
+                            tenant_id=resolved_tenant_id,
+                            aws_account_id=tenant_config.aws_account_id,
+                            role_arn=tenant_config.role_arn,
+                            status=tenant_config.status)
         elif settings.CUSTOMER_ROLE_ARN:
             # Single-tenant dev mode with CUSTOMER_ROLE_ARN
-            logger.info("Using single-tenant dev mode with CUSTOMER_ROLE_ARN")
+            logger.info("Using single-tenant dev mode with CUSTOMER_ROLE_ARN",
+                       customer_role_arn=settings.CUSTOMER_ROLE_ARN)
         else:
             # No tenant and no CUSTOMER_ROLE_ARN
+            logger.warning("No tenant ID provided and no CUSTOMER_ROLE_ARN configured")
             raise HTTPException(status_code=400, detail="TENANT_NOT_CONFIGURED")
         
+        logger.debug("Getting basic snapshot data",
+                    tenant_id=resolved_tenant_id,
+                    has_tenant_config=bool(tenant_config))
+        
         data = get_basic_snapshot(tenant_config)
+        
+        logger.debug("Basic snapshot data retrieved",
+                    mtd_cost=data.get("month_to_date"),
+                    change_percent=data.get("change_vs_same_day_last_month", {}).get("percent"),
+                    projected_eom=data.get("projected_eom"))
         
         # Convert to response model
         response = BasicSnapshot(
@@ -126,15 +153,20 @@ async def get_basic_overview(
             meta=Meta(**data["meta"])
         )
         
-        logger.info("Basic overview served", 
+        logger.info("Basic overview served successfully", 
+                   tenant_id=resolved_tenant_id,
                    mtd=data["month_to_date"], 
-                   change_percent=data["change_vs_same_day_last_month"]["percent"])
+                   change_percent=data["change_vs_same_day_last_month"]["percent"],
+                   projected_eom=data["projected_eom"])
         
         return response
         
     except HTTPException:
         raise
     except Exception as e:
-        logger.error("Unexpected error in basic overview", error=str(e))
+        logger.error("Unexpected error in basic overview", 
+                    error=str(e),
+                    error_type=type(e).__name__,
+                    tenant_id=resolved_tenant_id if 'resolved_tenant_id' in locals() else None)
         raise HTTPException(status_code=500, detail="Internal server error")
 

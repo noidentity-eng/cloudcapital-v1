@@ -6,7 +6,7 @@ ecs_cluster_name = "cc-ecs-test"
 name_prefix      = "aws-provider-test"
 
 image_repo = "874962954977.dkr.ecr.us-east-1.amazonaws.com/aws-provider-test"
-image_tag  = "v0.1.6"
+image_tag  = "v0.1.25-debug"
 
 desired_count_stable = 1
 desired_count_canary = 0

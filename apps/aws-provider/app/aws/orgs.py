@@ -29,7 +29,14 @@ class OrgsClient:
             Dict mapping account_id -> account_name
         """
         try:
+            logger.debug("Calling Organizations list_accounts",
+                        region=getattr(self.orgs_client, '_client_config', {}).get('region_name'))
+            
             response = self.orgs_client.list_accounts()
+            
+            logger.debug("Organizations response received",
+                        response_keys=list(response.keys()) if response else None,
+                        accounts_count=len(response.get('Accounts', [])) if response else 0)
             
             account_mapping = {}
             for account in response.get('Accounts', []):
@@ -38,12 +45,16 @@ class OrgsClient:
                 if account_id:
                     account_mapping[account_id] = account_name
             
-            logger.info("Account names retrieved", count=len(account_mapping))
+            logger.info("Account names retrieved", 
+                       count=len(account_mapping),
+                       account_ids=list(account_mapping.keys())[:5])  # Show first 5 for debugging
             return account_mapping
             
         except Exception as e:
             logger.warning("Failed to get account names (may not have Organizations permissions)", 
-                         error=str(e))
+                         error=str(e),
+                         error_type=type(e).__name__,
+                         region=getattr(self.orgs_client, '_client_config', {}).get('region_name'))
             return {}
     
     def get_account_name(self, account_id: str) -> Optional[str]:

@@ -290,7 +290,10 @@ resource "aws_ecs_task_definition" "td" {
         {"name":"AUTH_REQUIRED","value":"false"},
         {"name":"REDIS_URL","value":"redis://localhost:6379"},
         {"name":"JWT_KID","value":"${var.jwt_kid}"},
-        {"name":"JWT_ISS","value":"${var.jwt_iss}"}
+        {"name":"JWT_ISS","value":"${var.jwt_iss}"},
+        {"name":"PROVIDER_BASE_URL","value":"http://bff-test-alb-550886224.us-east-1.elb.amazonaws.com/provider"},
+        {"name":"PROVIDER_HOST_HEADER","value":"bff.test.cloudcapital.io"},
+        {"name":"EVENTBRIDGE_BUS_ARN","value":"arn:aws:events:us-east-1:874962954977:event-bus/cloudcapital-test-event-bus"}
       ],
       "secrets": [
         {

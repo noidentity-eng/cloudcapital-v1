@@ -126,9 +126,9 @@ data "aws_iam_policy_document" "task" {
     ]
   }
   statement {
-    sid     = "STSAssume"
+    sid     = "AssumeCustomerRoles"
     actions = ["sts:AssumeRole"]
-    resources = ["*"]
+    resources = ["arn:aws:iam::*:role/CloudCapitalMonitoredRole"]
   }
   statement {
     sid     = "DDBAccess"
@@ -151,8 +151,27 @@ data "aws_iam_policy_document" "task" {
       "dynamodb:UpdateItem"
     ]
     resources = [
-      "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/aws-provider-test-tenants"
+      "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${var.ddb_table_name}"
     ]
+  }
+  statement {
+    sid     = "AllowDynamoReadForTenants"
+    actions = [
+      "dynamodb:DescribeTable",
+      "dynamodb:GetItem",
+      "dynamodb:Query"
+    ]
+    resources = [
+      "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${var.ddb_table_name}",
+      "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${var.ddb_table_name}/index/*"
+    ]
+  }
+  statement {
+    sid     = "AllowSTSWhoAmI"
+    actions = [
+      "sts:GetCallerIdentity"
+    ]
+    resources = ["*"]
   }
   statement {
     sid     = "EventBridgeAccess"
@@ -162,6 +181,20 @@ data "aws_iam_policy_document" "task" {
     resources = [
       "arn:aws:events:${var.aws_region}:${data.aws_caller_identity.current.account_id}:event-bus/cloudcapital-test-event-bus"
     ]
+  }
+}
+
+# Troubleshooting policy for specific tenant role assumption
+data "aws_iam_policy_document" "troubleshooting_policy" {
+  statement {
+    sid     = "AllowAssumeTenantRole"
+    actions = ["sts:AssumeRole"]
+    resources = ["arn:aws:iam::941377115419:role/CloudCapitalMonitoredRole"]
+    condition {
+      test     = "StringEquals"
+      variable = "sts:ExternalId"
+      values   = ["Uvn96-YJ64ZUkjGCJUZP6YYyLwMXNBLnxOtoV5jjwdo"]
+    }
   }
 }
 data "aws_iam_policy_document" "task_assume" {
@@ -189,9 +222,17 @@ resource "aws_iam_policy" "task_policy" {
   name   = "${var.name_prefix}-task-policy"
   policy = data.aws_iam_policy_document.task.json
 }
+resource "aws_iam_policy" "troubleshooting_policy" {
+  name   = "${var.name_prefix}-troubleshooting-policy"
+  policy = data.aws_iam_policy_document.troubleshooting_policy.json
+}
 resource "aws_iam_role_policy_attachment" "task_attach" {
   role       = aws_iam_role.task_role.name
   policy_arn = aws_iam_policy.task_policy.arn
+}
+resource "aws_iam_role_policy_attachment" "task_troubleshooting_attach" {
+  role       = aws_iam_role.task_role.name
+  policy_arn = aws_iam_policy.troubleshooting_policy.arn
 }
 
 # Task Definition
@@ -217,16 +258,21 @@ resource "aws_ecs_task_definition" "td" {
       environment = concat([
         { name = "ENV",             value = "test" },
         { name = "PORT",            value = tostring(var.container_port) },
-        { name = "LOG_LEVEL",       value = "INFO" },
+        { name = "LOG_LEVEL",       value = "DEBUG" },
         { name = "AWS_REGION",      value = var.aws_region },
         { name = "DEFAULT_CURRENCY",value = "USD" },
         { name = "DDB_TABLE",       value = var.ddb_table_name },
-        { name = "TENANTS_TABLE",   value = "aws-provider-test-tenants" },
+        { name = "TENANTS_TABLE",   value = var.ddb_table_name },
         { name = "PROVIDER_ACCOUNT_ID", value = data.aws_caller_identity.current.account_id },
         { name = "PROVIDER_ROLE_NAME", value = "CloudCapitalProviderRole" },
         { name = "JWT_JWKS_URL",    value = var.jwt_jwks_url },
         { name = "JWT_AUDIENCE",    value = var.jwt_audience },
-        { name = "JWT_ISSUER",      value = var.jwt_issuer }
+        { name = "JWT_ISSUER",      value = var.jwt_issuer },
+        { name = "DEBUG_MODE",      value = "true" },
+        { name = "STRUCTURED_LOGGING", value = "true" },
+        { name = "TENANTS_TABLE_NAME", value = var.ddb_table_name },
+        { name = "TENANTS_PK_ATTR", value = "PK" },
+        { name = "TENANTS_SK_ATTR", value = "SK" }
       ], var.customer_role_arn != "" ? [{ name = "CUSTOMER_ROLE_ARN", value = var.customer_role_arn }] : [])
       logConfiguration = {
         logDriver = "awslogs",
